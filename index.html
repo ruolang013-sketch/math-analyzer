@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数学能力分析器</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <style>
+        /* ===== Reset & Base ===== */
+        *, *::before, *::after {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-deep: #0a0e1a;
+            --bg-surface: rgba(255, 255, 255, 0.03);
+            --border-subtle: rgba(255, 255, 255, 0.06);
+            --border-input: rgba(255, 255, 255, 0.12);
+            --text-primary: #e0e6f0;
+            --text-secondary: #8892a4;
+            --text-muted: #5a6478;
+            --cyan: #00d4c8;
+            --cyan-dim: rgba(0, 212, 200, 0.15);
+            --cyan-glow: rgba(0, 212, 200, 0.3);
+            --gold: #f0b840;
+            --green: #34d399;
+            --blue: #60a5fa;
+            --orange: #fb923c;
+            --red: #f87171;
+            --red-dark: #dc2626;
+            --radius: 12px;
+            --radius-sm: 8px;
+            --transition: 0.2s ease;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: var(--bg-deep);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px 20px 60px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* ===== Background decoration ===== */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(ellipse 60% 50% at 50% 0%, rgba(0, 212, 200, 0.04) 0%, transparent 100%),
+                radial-gradient(ellipse 40% 40% at 80% 100%, rgba(0, 212, 200, 0.03) 0%, transparent 100%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ===== Container ===== */
+        .container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 720px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        /* ===== Card ===== */
+        .card {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius);
+            padding: 28px 32px;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+
+        /* ===== Header ===== */
+        .header {
+            text-align: center;
+            padding: 36px 32px;
+        }
+
+        .header-icon {
+            font-size: 48px;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .header h1 {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            font-size: 28px;
+            letter-spacing: 0.04em;
+            background: linear-gradient(135deg, var(--cyan) 0%, #6ee7e0 50%, var(--gold) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            margin-bottom: 8px;
+        }
+
+        .header .subtitle {
+            color: var(--text-secondary);
+            font-size: 14px;
+            letter-spacing: 0.02em;
+        }
+
+        .header .divider {
+            width: 60px;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+            margin: 16px auto 0;
+            border-radius: 1px;
+        }
+
+        /* ===== Section Labels ===== */
+        .section-label {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 13px;
+            font-weight: 500;
+            letter-spacing: 0.06em;
+            color: var(--cyan);
+            text-transform: uppercase;
+            margin-bottom: 16px;
+        }
+
+        /* ===== Batch Import ===== */
+        .batch-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .batch-row .batch-divider-text {
+            color: var(--text-muted);
+            font-size: 13px;
+            margin: 0 4px;
+        }
+
+        .btn-excel {
+            padding: 9px 18px;
+            font-size: 13px;
+            border-radius: var(--radius-sm);
+            border: 1px solid #217346;
+            background: rgba(33, 115, 70, 0.15);
+            color: #34d399;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all var(--transition);
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-excel:hover {
+            background: #217346;
+            color: #fff;
+        }
+
+        .btn-upload {
+            padding: 9px 18px;
+            font-size: 13px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--gold);
+            background: rgba(240, 184, 64, 0.1);
+            color: var(--gold);
+            cursor: pointer;
+            font-weight: 600;
+            transition: all var(--transition);
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-upload:hover {
+            background: var(--gold);
+            color: #0a0e1a;
+        }
+
+        .upload-status {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-left: 4px;
+        }
+
+        .upload-status.success { color: var(--green); }
+        .upload-status.error   { color: var(--red); }
+
+        /* ===== PDF Button ===== */
+        .btn-pdf {
+            width: 100%;
+            padding: 14px 28px;
+            font-size: 15px;
+            font-weight: 700;
+            font-family: inherit;
+            border: none;
+            border-radius: var(--radius);
+            background: linear-gradient(135deg, #e03050 0%, #c02040 100%);
+            color: #fff;
+            cursor: pointer;
+            letter-spacing: 0.03em;
+            transition: all var(--transition);
+            box-shadow: 0 4px 20px rgba(224, 48, 80, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-pdf:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 28px rgba(224, 48, 80, 0.4);
+        }
+
+        .btn-pdf:active {
+            transform: translateY(0);
+        }
+
+        .btn-pdf:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .pdf-generating {
+            display: none;
+            text-align: center;
+            padding: 12px;
+            color: var(--text-secondary);
+            font-size: 13px;
+        }
+
+        .pdf-generating.visible {
+            display: block;
+        }
+
+        /* ===== Config Panel ===== */
+        .config-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .config-row label {
+            color: var(--text-secondary);
+            font-size: 14px;
+            white-space: nowrap;
+        }
+
+        .config-row input {
+            width: 80px;
+        }
+
+        .btn-sm {
+            padding: 8px 16px;
+            font-size: 13px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--cyan);
+            background: var(--cyan-dim);
+            color: var(--cyan);
+            cursor: pointer;
+            font-weight: 600;
+            transition: all var(--transition);
+            white-space: nowrap;
+        }
+
+        .btn-sm:hover {
+            background: var(--cyan);
+            color: #0a0e1a;
+        }
+
+        /* ===== Inputs ===== */
+        input[type="number"] {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-input);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            padding: 10px 12px;
+            font-size: 15px;
+            font-family: inherit;
+            width: 90px;
+            text-align: center;
+            transition: all var(--transition);
+            -moz-appearance: textfield;
+        }
+
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button {
+            opacity: 1;
+        }
+
+        input[type="number"]:focus {
+            outline: none;
+            border-color: var(--cyan);
+            box-shadow: 0 0 0 3px var(--cyan-dim);
+        }
+
+        input[type="number"].error {
+            border-color: var(--red);
+            box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.15);
+        }
+
+        /* ===== Score Input Grid ===== */
+        .score-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .score-row {
+            display: grid;
+            grid-template-columns: 140px 1fr 1fr 70px;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            border-radius: var(--radius-sm);
+            background: rgba(255, 255, 255, 0.015);
+            transition: background var(--transition);
+        }
+
+        .score-row:hover {
+            background: rgba(255, 255, 255, 0.035);
+        }
+
+        .score-row .dim-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .score-row .dim-icon {
+            font-size: 20px;
+            width: 28px;
+            text-align: center;
+        }
+
+        .score-row .input-pair {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            justify-content: center;
+        }
+
+        .score-row .input-pair span {
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+
+        .score-row .input-pair input {
+            width: 80px;
+        }
+
+        .score-row .pct-display {
+            text-align: right;
+            font-size: 14px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            min-width: 50px;
+        }
+
+        .pct-high { color: var(--green); }
+        .pct-mid  { color: var(--orange); }
+        .pct-low  { color: var(--red); }
+
+        /* ===== Action Buttons ===== */
+        .action-bar {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn-primary {
+            flex: 1;
+            min-width: 180px;
+            padding: 14px 28px;
+            font-size: 16px;
+            font-weight: 700;
+            font-family: inherit;
+            border: none;
+            border-radius: var(--radius);
+            background: linear-gradient(135deg, #00c4b8 0%, #00a89c 100%);
+            color: #fff;
+            cursor: pointer;
+            letter-spacing: 0.03em;
+            transition: all var(--transition);
+            box-shadow: 0 4px 20px rgba(0, 212, 200, 0.25);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 28px rgba(0, 212, 200, 0.4);
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-secondary {
+            padding: 14px 24px;
+            font-size: 15px;
+            font-weight: 600;
+            font-family: inherit;
+            border: 1px solid var(--border-input);
+            border-radius: var(--radius);
+            background: transparent;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all var(--transition);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--text-muted);
+            color: var(--text-primary);
+        }
+
+        /* ===== Results Dashboard ===== */
+        .results-dashboard {
+            display: none;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .results-dashboard.visible {
+            display: flex;
+        }
+
+        /* ===== Radar Chart ===== */
+        .chart-wrapper {
+            position: relative;
+            max-width: 420px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        .chart-wrapper canvas {
+            width: 100% !important;
+            height: auto !important;
+        }
+
+        /* ===== Detail Table ===== */
+        .detail-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .detail-table th,
+        .detail-table td {
+            padding: 12px 14px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        .detail-table th {
+            color: var(--text-muted);
+            font-weight: 500;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .detail-table td {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            color: var(--text-secondary);
+        }
+
+        .detail-table .dim-cell {
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .detail-table .bar-cell {
+            width: 140px;
+        }
+
+        .mini-bar-track {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .mini-bar-fill {
+            height: 100%;
+            border-radius: 3px;
+            transition: width 0.5s ease;
+        }
+
+        .bar-high { background: var(--green); }
+        .bar-mid  { background: var(--orange); }
+        .bar-low  { background: var(--red); }
+
+        /* ===== Summary Cards ===== */
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+        }
+
+        .summary-card {
+            text-align: center;
+            padding: 20px 16px;
+            border-radius: var(--radius);
+            background: rgba(255, 255, 255, 0.025);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .summary-card .sc-icon {
+            font-size: 24px;
+            margin-bottom: 6px;
+        }
+
+        .summary-card .sc-value {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+        }
+
+        .summary-card .sc-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            letter-spacing: 0.04em;
+        }
+
+        /* Level badge */
+        .level-badge {
+            display: inline-block;
+            padding: 4px 16px;
+            border-radius: 20px;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 20px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+        }
+
+        .level-S { background: rgba(240, 184, 64, 0.15); color: var(--gold); }
+        .level-A { background: rgba(52, 211, 153, 0.15); color: var(--green); }
+        .level-B { background: rgba(96, 165, 250, 0.15); color: var(--blue); }
+        .level-C { background: rgba(251, 146, 60, 0.15); color: var(--orange); }
+        .level-D { background: rgba(248, 113, 113, 0.15); color: var(--red); }
+        .level-E { background: rgba(220, 38, 38, 0.15); color: var(--red-dark); }
+
+        /* ===== Balance & Analysis ===== */
+        .balance-banner {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 18px;
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .balance-balanced  { background: rgba(52, 211, 153, 0.08); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.15); }
+        .balance-moderate  { background: rgba(251, 146, 60, 0.08); color: var(--orange); border: 1px solid rgba(251, 146, 60, 0.15); }
+        .balance-unbalanced { background: rgba(248, 113, 113, 0.08); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.15); }
+
+        .dim-analysis-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .dim-analysis-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 14px;
+            border-radius: var(--radius-sm);
+            background: rgba(255, 255, 255, 0.015);
+            font-size: 14px;
+        }
+
+        .dim-analysis-item .dai-icon {
+            font-size: 18px;
+            flex-shrink: 0;
+            margin-top: 1px;
+        }
+
+        .dim-analysis-item .dai-text strong {
+            color: var(--text-primary);
+        }
+
+        .dim-analysis-item .dai-text {
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        .tag-strong { color: var(--green); font-weight: 600; }
+        .tag-weak   { color: var(--orange); font-weight: 600; }
+
+        /* ===== Validation Message ===== */
+        .validation-msg {
+            display: none;
+            padding: 12px 18px;
+            border-radius: var(--radius-sm);
+            background: rgba(248, 113, 113, 0.1);
+            border: 1px solid rgba(248, 113, 113, 0.2);
+            color: var(--red);
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .validation-msg.visible {
+            display: block;
+        }
+
+        /* ===== Print ===== */
+        @media print {
+            body {
+                background: #fff;
+                color: #000;
+                padding: 20px;
+            }
+            .card {
+                background: #fff;
+                border: 1px solid #ddd;
+                break-inside: avoid;
+            }
+            .header h1 {
+                -webkit-text-fill-color: #000;
+            }
+            .btn-primary, .btn-secondary, .btn-sm, .btn-excel, .btn-upload, .btn-pdf, .config-row, .batch-row, .upload-status, .pdf-generating {
+                display: none;
+            }
+            .results-dashboard {
+                display: flex !important;
+            }
+            input[type="number"] {
+                background: #fff;
+                border: 1px solid #ccc;
+                color: #000;
+            }
+        }
+
+        /* ===== Responsive ===== */
+        @media (max-width: 640px) {
+            body {
+                padding: 20px 12px 40px;
+            }
+
+            .container {
+                gap: 16px;
+            }
+
+            .card {
+                padding: 20px 16px;
+            }
+
+            .header h1 {
+                font-size: 22px;
+            }
+
+            .score-row {
+                grid-template-columns: 1fr;
+                gap: 8px;
+                padding: 14px;
+            }
+
+            .score-row .dim-label {
+                justify-content: center;
+            }
+
+            .score-row .input-pair {
+                justify-content: center;
+            }
+
+            .score-row .pct-display {
+                text-align: center;
+            }
+
+            .summary-cards {
+                grid-template-columns: 1fr;
+            }
+
+            .action-bar {
+                flex-direction: column;
+            }
+
+            .btn-primary, .btn-secondary {
+                width: 100%;
+                text-align: center;
+            }
+
+            .config-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .config-row input {
+                width: 100%;
+            }
+        }
+
+        @media (max-width: 400px) {
+            .detail-table th,
+            .detail-table td {
+                padding: 8px 6px;
+                font-size: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- ===== Section 1: Header ===== -->
+        <div class="card header">
+            <span class="header-icon">📐</span>
+            <h1>数学能力分析器</h1>
+            <p class="subtitle">输入各维度得分，生成五边形能力雷达图</p>
+            <div class="divider"></div>
+        </div>
+
+        <!-- ===== Section 2: Config Panel ===== -->
+        <div class="card" id="configPanel">
+            <div class="section-label">⚙️ 配置面板</div>
+            <div class="config-row">
+                <label for="globalMax">批量设置满分：</label>
+                <input type="number" id="globalMax" value="100" min="1" max="999">
+                <button class="btn-sm" id="applyGlobalMax">应用</button>
+            </div>
+        </div>
+
+        <!-- ===== Section 2.5: Batch Import ===== -->
+        <div class="card" id="batchImportPanel">
+            <div class="section-label">📥 批量录入（Excel）</div>
+            <div class="batch-row">
+                <button class="btn-excel" id="btnDownloadTemplate">
+                    📥 下载Excel模版
+                </button>
+                <span class="batch-divider-text">→ 填写模版后 →</span>
+                <button class="btn-upload" id="btnUploadExcel">
+                    📤 上传成绩表格
+                </button>
+                <input type="file" id="excelFileInput" accept=".xlsx,.xls" style="display:none;">
+                <span class="upload-status" id="uploadStatus"></span>
+            </div>
+        </div>
+
+        <!-- ===== Section 3: Score Input ===== -->
+        <div class="card" id="inputPanel">
+            <div class="section-label">📝 成绩录入</div>
+            <div class="score-grid" id="scoreGrid">
+                <!-- Rows generated by JS -->
+            </div>
+        </div>
+
+        <!-- ===== Section 4: Action Bar ===== -->
+        <div class="action-bar">
+            <button class="btn-primary" id="btnGenerate">📊 生成分析报告</button>
+            <button class="btn-secondary" id="btnReset">🔄 重置</button>
+        </div>
+
+        <!-- ===== Validation Message ===== -->
+        <div class="validation-msg" id="validationMsg"></div>
+
+        <!-- ===== Section 5: Results Dashboard ===== -->
+        <div class="results-dashboard" id="resultsDashboard">
+
+            <!-- 5a: Radar Chart -->
+            <div class="card">
+                <div class="section-label">🎯 能力雷达图</div>
+                <div class="chart-wrapper">
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 5b: Detail Table -->
+            <div class="card">
+                <div class="section-label">📋 得分明细</div>
+                <div style="overflow-x: auto;">
+                    <table class="detail-table">
+                        <thead>
+                            <tr>
+                                <th style="text-align:left;">维度</th>
+                                <th>得分</th>
+                                <th>满分</th>
+                                <th>百分比</th>
+                                <th class="bar-cell">进度</th>
+                            </tr>
+                        </thead>
+                        <tbody id="detailTableBody">
+                            <!-- Rows generated by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 5c: Summary Cards -->
+            <div class="summary-cards" id="summaryCards">
+                <div class="summary-card">
+                    <div class="sc-icon">📊</div>
+                    <div class="sc-value" id="sumTotal">-</div>
+                    <div class="sc-label">总分</div>
+                </div>
+                <div class="summary-card">
+                    <div class="sc-icon">📈</div>
+                    <div class="sc-value" id="sumAvg">-</div>
+                    <div class="sc-label">平均百分比</div>
+                </div>
+                <div class="summary-card">
+                    <div class="sc-icon">🏅</div>
+                    <div class="sc-value" id="sumLevel">-</div>
+                    <div class="sc-label">能力等级</div>
+                </div>
+            </div>
+
+            <!-- 5d: Balance & Dimension Analysis -->
+            <div class="card">
+                <div class="section-label">💡 能力分析</div>
+                <div class="balance-banner" id="balanceBanner"></div>
+                <div class="dim-analysis-list" id="dimAnalysisList" style="margin-top: 14px;"></div>
+            </div>
+
+            <!-- 5e: PDF Export -->
+            <div class="pdf-generating" id="pdfGenerating">⏳ 正在生成PDF报告，请稍候...</div>
+            <button class="btn-pdf" id="btnExportPdf">📄 生成PDF成绩分析报告</button>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        // ==================== Data Model ====================
+        const DIMENSIONS = [
+            { id: 'analysis',  label: '分析', icon: '🔍', defaultMax: 100 },
+            { id: 'geometry',  label: '几何', icon: '📐', defaultMax: 100 },
+            { id: 'algebra',   label: '代数', icon: '📊', defaultMax: 100 },
+            { id: 'applied',   label: '应用', icon: '🌐', defaultMax: 100 },
+            { id: 'discrete',  label: '离散', icon: '🔢', defaultMax: 100 },
+        ];
+
+        let radarChart = null;
+
+        // ==================== DOM References ====================
+        const $ = (sel) => document.querySelector(sel);
+        const $$ = (sel) => document.querySelectorAll(sel);
+
+        const scoreGrid        = $('#scoreGrid');
+        const globalMaxInput   = $('#globalMax');
+        const btnApplyMax      = $('#applyGlobalMax');
+        const btnGenerate      = $('#btnGenerate');
+        const btnReset         = $('#btnReset');
+        const resultsDashboard = $('#resultsDashboard');
+        const validationMsg    = $('#validationMsg');
+        const detailTableBody  = $('#detailTableBody');
+        const sumTotal         = $('#sumTotal');
+        const sumAvg           = $('#sumAvg');
+        const sumLevel         = $('#sumLevel');
+        const balanceBanner    = $('#balanceBanner');
+        const dimAnalysisList  = $('#dimAnalysisList');
+        const btnDownloadTpl   = $('#btnDownloadTemplate');
+        const btnUploadExcel   = $('#btnUploadExcel');
+        const excelFileInput   = $('#excelFileInput');
+        const uploadStatus     = $('#uploadStatus');
+        const btnExportPdf     = $('#btnExportPdf');
+        const pdfGenerating    = $('#pdfGenerating');
+
+        // ==================== Build Input Rows ====================
+        function buildInputRows() {
+            scoreGrid.innerHTML = '';
+            DIMENSIONS.forEach((dim) => {
+                const row = document.createElement('div');
+                row.className = 'score-row';
+                row.innerHTML = `
+                    <div class="dim-label">
+                        <span class="dim-icon">${dim.icon}</span>
+                        <span>${dim.label}</span>
+                    </div>
+                    <div class="input-pair">
+                        <span>得分</span>
+                        <input type="number" class="input-obtained" data-dim="${dim.id}" placeholder="0" min="0" step="0.5">
+                    </div>
+                    <div class="input-pair">
+                        <span>满分</span>
+                        <input type="number" class="input-max" data-dim="${dim.id}" value="${dim.defaultMax}" placeholder="100" min="1" step="1">
+                    </div>
+                    <div class="pct-display" id="pct-${dim.id}">-</div>
+                `;
+                scoreGrid.appendChild(row);
+            });
+
+            // Attach event listeners
+            $$('.input-obtained').forEach(inp => {
+                inp.addEventListener('input', onScoreInput);
+                inp.addEventListener('blur', onScoreBlur);
+                inp.addEventListener('keydown', onScoreKeydown);
+            });
+            $$('.input-max').forEach(inp => {
+                inp.addEventListener('input', onScoreInput);
+                inp.addEventListener('blur', onScoreBlur);
+                inp.addEventListener('keydown', onScoreKeydown);
+            });
+        }
+
+        // ==================== Keyboard Navigation ====================
+        function onScoreKeydown(e) {
+            if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+
+            e.preventDefault();
+            const currentInput = e.target;
+            const currentRow = currentInput.closest('.score-row');
+            const isObtained = currentInput.classList.contains('input-obtained');
+            const selector = isObtained ? '.input-obtained' : '.input-max';
+
+            let targetRow;
+            if (e.key === 'ArrowUp') {
+                targetRow = currentRow.previousElementSibling;
+            } else {
+                targetRow = currentRow.nextElementSibling;
+            }
+
+            if (targetRow && targetRow.classList.contains('score-row')) {
+                const targetInput = targetRow.querySelector(selector);
+                if (targetInput) {
+                    targetInput.focus();
+                    targetInput.select();
+                }
+            }
+        }
+
+        // ==================== Input Handling ====================
+        function getScoreData() {
+            const data = [];
+            DIMENSIONS.forEach((dim) => {
+                const obtainedInp = document.querySelector(`.input-obtained[data-dim="${dim.id}"]`);
+                const maxInp      = document.querySelector(`.input-max[data-dim="${dim.id}"]`);
+                const obtainedVal = obtainedInp.value.trim();
+                const maxVal      = maxInp.value.trim();
+                data.push({
+                    ...dim,
+                    obtainedRaw: obtainedVal,
+                    maxRaw: maxVal,
+                    obtained: obtainedVal === '' ? null : parseFloat(obtainedVal),
+                    max: maxVal === '' ? null : parseFloat(maxVal),
+                    obtainedInp,
+                    maxInp,
+                });
+            });
+            return data;
+        }
+
+        function onScoreInput() {
+            const data = getScoreData();
+            data.forEach(d => {
+                const pctEl = document.getElementById(`pct-${d.id}`);
+                // Clear error state on input
+                d.obtainedInp.classList.remove('error');
+                d.maxInp.classList.remove('error');
+
+                if (d.obtained !== null && d.max !== null && d.max > 0 && !isNaN(d.obtained) && !isNaN(d.max)) {
+                    const pct = (d.obtained / d.max) * 100;
+                    pctEl.textContent = pct.toFixed(1) + '%';
+                    pctEl.className = 'pct-display ' + pctClass(pct);
+                } else {
+                    pctEl.textContent = '-';
+                    pctEl.className = 'pct-display';
+                }
+            });
+        }
+
+        function onScoreBlur() {
+            const data = getScoreData();
+            data.forEach(d => {
+                // Clamp obtained <= max
+                if (d.obtained !== null && d.max !== null && !isNaN(d.obtained) && !isNaN(d.max) && d.max > 0) {
+                    if (d.obtained > d.max) {
+                        d.obtainedInp.value = d.max;
+                        d.obtainedInp.classList.add('error');
+                    }
+                    if (d.obtained < 0) {
+                        d.obtainedInp.value = 0;
+                    }
+                }
+                if (d.max !== null && !isNaN(d.max) && d.max < 1) {
+                    d.maxInp.value = 1;
+                    d.maxInp.classList.add('error');
+                }
+            });
+            onScoreInput(); // refresh percentages
+        }
+
+        function pctClass(pct) {
+            if (pct >= 70) return 'pct-high';
+            if (pct >= 50) return 'pct-mid';
+            return 'pct-low';
+        }
+
+        // ==================== Batch Set Max ====================
+        btnApplyMax.addEventListener('click', () => {
+            const globalMax = parseFloat(globalMaxInput.value);
+            if (isNaN(globalMax) || globalMax < 1) {
+                globalMaxInput.classList.add('error');
+                setTimeout(() => globalMaxInput.classList.remove('error'), 2000);
+                return;
+            }
+            globalMaxInput.classList.remove('error');
+            $$('.input-max').forEach(inp => {
+                inp.value = globalMax;
+            });
+            onScoreInput();
+        });
+
+        // ==================== Excel Batch Import ====================
+        // Download Excel template
+        btnDownloadTpl.addEventListener('click', () => {
+            const templateData = [
+                ['维度', '得分', '满分'],
+            ];
+            DIMENSIONS.forEach(d => {
+                templateData.push([d.label, '', d.defaultMax]);
+            });
+
+            const ws = XLSX.utils.aoa_to_sheet(templateData);
+
+            // Set column widths
+            ws['!cols'] = [
+                { wch: 10 },
+                { wch: 10 },
+                { wch: 10 },
+            ];
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '成绩录入');
+            XLSX.writeFile(wb, '数学能力分析_成绩模版.xlsx');
+
+            uploadStatus.textContent = '✅ 模版已下载，请填写后上传';
+            uploadStatus.className = 'upload-status success';
+            setTimeout(() => {
+                if (uploadStatus.textContent === '✅ 模版已下载，请填写后上传') {
+                    uploadStatus.textContent = '';
+                    uploadStatus.className = 'upload-status';
+                }
+            }, 4000);
+        });
+
+        // Trigger file picker
+        btnUploadExcel.addEventListener('click', () => {
+            excelFileInput.value = '';
+            excelFileInput.click();
+        });
+
+        // Handle file upload
+        excelFileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            uploadStatus.textContent = '⏳ 正在读取...';
+            uploadStatus.className = 'upload-status';
+
+            const reader = new FileReader();
+            reader.onload = (evt) => {
+                try {
+                    const data = new Uint8Array(evt.target.result);
+                    const wb = XLSX.read(data, { type: 'array' });
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+
+                    if (rows.length < 2) {
+                        throw new Error('表格内容为空');
+                    }
+
+                    // Find header row and map columns
+                    const header = rows[0];
+                    let dimCol = -1, scoreCol = -1, maxCol = -1;
+
+                    header.forEach((h, i) => {
+                        const txt = String(h).trim();
+                        if (txt.includes('维度')) dimCol = i;
+                        if (txt.includes('得分')) scoreCol = i;
+                        if (txt.includes('满分')) maxCol = i;
+                    });
+
+                    if (dimCol === -1 || scoreCol === -1) {
+                        throw new Error('未找到"维度"列或"得分"列，请使用下载的模版格式');
+                    }
+
+                    // Build a map from dimension label to row data
+                    const rowMap = {};
+                    for (let i = 1; i < rows.length; i++) {
+                        const row = rows[i];
+                        if (!row || !row[dimCol]) continue;
+                        const label = String(row[dimCol]).trim();
+                        rowMap[label] = {
+                            obtained: row[scoreCol] !== undefined && row[scoreCol] !== '' ? parseFloat(row[scoreCol]) : null,
+                            max: maxCol >= 0 && row[maxCol] !== undefined && row[maxCol] !== '' ? parseFloat(row[maxCol]) : null,
+                        };
+                    }
+
+                    // Populate inputs
+                    let populated = 0;
+                    DIMENSIONS.forEach(dim => {
+                        const entry = rowMap[dim.label];
+                        if (!entry) return;
+
+                        const obtainedInp = document.querySelector(`.input-obtained[data-dim="${dim.id}"]`);
+                        const maxInp = document.querySelector(`.input-max[data-dim="${dim.id}"]`);
+
+                        if (entry.obtained !== null && !isNaN(entry.obtained)) {
+                            obtainedInp.value = entry.obtained;
+                            populated++;
+                        }
+                        if (entry.max !== null && !isNaN(entry.max) && entry.max >= 1) {
+                            maxInp.value = entry.max;
+                        }
+                    });
+
+                    if (populated === 0) {
+                        throw new Error('未能匹配到任何维度数据，请检查维度名称是否与模版一致');
+                    }
+
+                    onScoreInput();
+                    uploadStatus.textContent = `✅ 成功导入 ${populated} 个维度成绩`;
+                    uploadStatus.className = 'upload-status success';
+                    setTimeout(() => {
+                        if (uploadStatus.textContent.startsWith('✅ 成功导入')) {
+                            uploadStatus.textContent = '';
+                            uploadStatus.className = 'upload-status';
+                        }
+                    }, 4000);
+
+                } catch (err) {
+                    uploadStatus.textContent = '❌ ' + err.message;
+                    uploadStatus.className = 'upload-status error';
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        });
+
+        // ==================== Computation ====================
+        function computePercentages(data) {
+            return data.map(d => {
+                if (d.obtained === null || d.max === null || d.max === 0) return 0;
+                return (d.obtained / d.max) * 100;
+            });
+        }
+
+        function computeTotal(data) {
+            let obtainedSum = 0;
+            let maxSum = 0;
+            data.forEach(d => {
+                if (d.obtained !== null && !isNaN(d.obtained)) obtainedSum += d.obtained;
+                if (d.max !== null && !isNaN(d.max)) maxSum += d.max;
+            });
+            return { obtainedSum, maxSum };
+        }
+
+        function computeAverage(percentages) {
+            const sum = percentages.reduce((a, b) => a + b, 0);
+            return sum / percentages.length;
+        }
+
+        function computeStdDev(percentages) {
+            const avg = computeAverage(percentages);
+            const variance = percentages.reduce((sum, p) => sum + (p - avg) ** 2, 0) / percentages.length;
+            return Math.sqrt(variance);
+        }
+
+        function computeLevel(avgPct) {
+            if (avgPct >= 95) return { grade: 'S', label: '卓越', color: 'var(--gold)', cls: 'level-S', desc: '顶尖水平，各维度表现极其出色' };
+            if (avgPct >= 85) return { grade: 'A', label: '优秀', color: 'var(--green)', cls: 'level-A', desc: '表现优秀，数学能力全面' };
+            if (avgPct >= 70) return { grade: 'B', label: '良好', color: 'var(--blue)', cls: 'level-B', desc: '表现良好，具备扎实的数学基础' };
+            if (avgPct >= 50) return { grade: 'C', label: '中等', color: 'var(--orange)', cls: 'level-C', desc: '中等水平，部分维度仍有提升空间' };
+            if (avgPct >= 30) return { grade: 'D', label: '基础', color: 'var(--red)', cls: 'level-D', desc: '基础较弱，建议系统性加强学习' };
+            return { grade: 'E', label: '需提升', color: 'var(--red-dark)', cls: 'level-E', desc: '需要从基础开始全面提升' };
+        }
+
+        function computeBalance(stdDev, percentages, data) {
+            let status, cls, text;
+            if (stdDev < 10) {
+                status = 'balanced';
+                cls = 'balance-balanced';
+                text = '✅ 各维度发展均衡，数学综合能力分布均匀。';
+            } else if (stdDev < 20) {
+                status = 'moderate';
+                cls = 'balance-moderate';
+                text = '⚠️ 各维度发展基本均衡，但略有差异，建议关注薄弱环节。';
+            } else {
+                status = 'unbalanced';
+                cls = 'balance-unbalanced';
+                text = '🔴 各维度发展不均衡，存在明显强弱项，建议针对性加强薄弱维度。';
+            }
+
+            // Find strongest and weakest
+            let maxIdx = 0, minIdx = 0;
+            percentages.forEach((p, i) => {
+                if (p > percentages[maxIdx]) maxIdx = i;
+                if (p < percentages[minIdx]) minIdx = i;
+            });
+
+            const strongest = data[maxIdx];
+            const weakest = data[minIdx];
+
+            if (status !== 'balanced' && maxIdx !== minIdx) {
+                text += ` 最强维度：<span class="tag-strong">${strongest.icon} ${strongest.label}</span>，最弱维度：<span class="tag-weak">${weakest.icon} ${weakest.label}</span>。`;
+            }
+
+            return { status, cls, text, strongest, weakest };
+        }
+
+        function perDimAssessment(pct, dim) {
+            if (pct >= 90) return `<strong>${dim.label}</strong>：表现<span class="tag-strong">卓越</span>，该领域能力突出，是核心优势维度。`;
+            if (pct >= 70) return `<strong>${dim.label}</strong>：表现<span class="tag-strong">良好</span>，知识点掌握扎实，继续保持即可。`;
+            if (pct >= 50) return `<strong>${dim.label}</strong>：处于<span style="color:var(--orange);">中等水平</span>，需加强练习，查漏补缺。`;
+            if (pct >= 30) return `<strong>${dim.label}</strong>：基础<span style="color:var(--red);">较为薄弱</span>，建议系统复习基础概念和典型例题。`;
+            return `<strong>${dim.label}</strong>：<span style="color:var(--red-dark);">急需提升</span>，需要从基础开始重新学习，多练习基础题。`;
+        }
+
+        // ==================== Chart Rendering ====================
+        function renderRadarChart(percentages) {
+            if (radarChart) {
+                radarChart.destroy();
+                radarChart = null;
+            }
+
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            radarChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: DIMENSIONS.map(d => d.label),
+                    datasets: [{
+                        label: '能力百分比',
+                        data: percentages,
+                        backgroundColor: 'rgba(0, 212, 200, 0.15)',
+                        borderColor: '#00d4c8',
+                        borderWidth: 2.5,
+                        pointBackgroundColor: '#00d4c8',
+                        pointBorderColor: '#ffffff',
+                        pointBorderWidth: 2,
+                        pointRadius: 6,
+                        pointHoverRadius: 9,
+                        fill: true,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    scales: {
+                        r: {
+                            beginAtZero: true,
+                            max: 100,
+                            min: 0,
+                            ticks: {
+                                stepSize: 20,
+                                backdropColor: 'transparent',
+                                color: 'rgba(255, 255, 255, 0.5)',
+                                font: { size: 10 },
+                                z: 1,
+                            },
+                            grid: {
+                                color: 'rgba(255, 255, 255, 0.08)',
+                                circular: false,
+                            },
+                            angleLines: {
+                                color: 'rgba(255, 255, 255, 0.08)',
+                            },
+                            pointLabels: {
+                                color: '#c8d0d8',
+                                font: { size: 14, weight: '600', family: '-apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif' },
+                            },
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: 'rgba(10, 14, 26, 0.9)',
+                            titleColor: '#e0e6f0',
+                            bodyColor: '#00d4c8',
+                            borderColor: 'rgba(0, 212, 200, 0.3)',
+                            borderWidth: 1,
+                            padding: 10,
+                            callbacks: {
+                                label: (ctx) => `${ctx.raw.toFixed(1)}%`,
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==================== Report Rendering ====================
+        function renderDetailTable(data, percentages) {
+            detailTableBody.innerHTML = '';
+            data.forEach((d, i) => {
+                const pct = percentages[i];
+                const pctStr = pct.toFixed(1) + '%';
+                const barCls = pct >= 70 ? 'bar-high' : pct >= 50 ? 'bar-mid' : 'bar-low';
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="dim-cell">${d.icon} ${d.label}</td>
+                    <td>${d.obtained ?? '-'}</td>
+                    <td>${d.max ?? '-'}</td>
+                    <td style="font-weight:700; color:${pct >= 70 ? 'var(--green)' : pct >= 50 ? 'var(--orange)' : 'var(--red)'};">${pctStr}</td>
+                    <td class="bar-cell">
+                        <div class="mini-bar-track">
+                            <div class="mini-bar-fill ${barCls}" style="width:${Math.min(pct, 100)}%;"></div>
+                        </div>
+                    </td>
+                `;
+                detailTableBody.appendChild(row);
+            });
+        }
+
+        function renderSummaryCards(data, percentages, total, avgPct, level) {
+            sumTotal.textContent = `${total.obtainedSum} / ${total.maxSum}`;
+            sumAvg.textContent = avgPct.toFixed(1) + '%';
+
+            const badge = document.createElement('span');
+            badge.className = 'level-badge ' + level.cls;
+            badge.textContent = level.grade + ' · ' + level.label;
+            sumLevel.innerHTML = '';
+            sumLevel.appendChild(badge);
+        }
+
+        function renderAnalysis(data, percentages, balance, stdDev) {
+            balanceBanner.className = 'balance-banner ' + balance.cls;
+            balanceBanner.innerHTML = balance.text;
+
+            dimAnalysisList.innerHTML = '';
+            data.forEach((d, i) => {
+                const item = document.createElement('div');
+                item.className = 'dim-analysis-item';
+                item.innerHTML = `
+                    <span class="dai-icon">${d.icon}</span>
+                    <span class="dai-text">${perDimAssessment(percentages[i], d)}</span>
+                `;
+                dimAnalysisList.appendChild(item);
+            });
+        }
+
+        function showValidation(msg) {
+            validationMsg.textContent = msg;
+            validationMsg.classList.add('visible');
+        }
+
+        function hideValidation() {
+            validationMsg.classList.remove('visible');
+        }
+
+        // ==================== Generate Report ====================
+        btnGenerate.addEventListener('click', () => {
+            hideValidation();
+            const data = getScoreData();
+
+            // Validate
+            const errors = [];
+            data.forEach(d => {
+                if (d.obtainedRaw === '') {
+                    errors.push(`「${d.label}」得分未填写`);
+                    d.obtainedInp.classList.add('error');
+                } else if (isNaN(d.obtained) || d.obtained < 0) {
+                    errors.push(`「${d.label}」得分格式不正确`);
+                    d.obtainedInp.classList.add('error');
+                }
+                if (d.maxRaw === '') {
+                    errors.push(`「${d.label}」满分未填写`);
+                    d.maxInp.classList.add('error');
+                } else if (isNaN(d.max) || d.max < 1) {
+                    errors.push(`「${d.label}」满分必须 ≥ 1`);
+                    d.maxInp.classList.add('error');
+                }
+                if (d.obtained !== null && d.max !== null && !isNaN(d.obtained) && !isNaN(d.max) && d.max >= 1 && d.obtained > d.max) {
+                    errors.push(`「${d.label}」得分(${d.obtained})不能超过满分(${d.max})`);
+                    d.obtainedInp.classList.add('error');
+                }
+            });
+
+            if (errors.length > 0) {
+                showValidation('❌ ' + errors.join('；'));
+                resultsDashboard.classList.remove('visible');
+                return;
+            }
+
+            // Compute
+            const percentages = computePercentages(data);
+            const total = computeTotal(data);
+            const avgPct = computeAverage(percentages);
+            const stdDev = computeStdDev(percentages);
+            const level = computeLevel(avgPct);
+            const balance = computeBalance(stdDev, percentages, data);
+
+            // Render
+            renderRadarChart(percentages);
+            renderDetailTable(data, percentages);
+            renderSummaryCards(data, percentages, total, avgPct, level);
+            renderAnalysis(data, percentages, balance, stdDev);
+
+            // Show results
+            resultsDashboard.classList.add('visible');
+            resultsDashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+
+        // ==================== PDF Export ====================
+        btnExportPdf.addEventListener('click', async () => {
+            if (btnExportPdf.disabled) return;
+
+            btnExportPdf.disabled = true;
+            pdfGenerating.classList.add('visible');
+
+            try {
+                // Small delay to let UI update
+                await new Promise(r => setTimeout(r, 100));
+
+                const canvas = await html2canvas(resultsDashboard, {
+                    backgroundColor: '#0a0e1a',
+                    scale: 2,
+                    useCORS: true,
+                    logging: false,
+                });
+
+                const imgData = canvas.toDataURL('image/png');
+                const imgWidth = 210; // A4 width in mm
+                const pageHeight = 297; // A4 height in mm
+                const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+
+                let heightLeft = imgHeight;
+                let position = 0;
+                let page = 0;
+
+                // Add first page
+                pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                heightLeft -= pageHeight;
+
+                // Add extra pages if content overflows
+                while (heightLeft > 0) {
+                    position = -(pageHeight * (page + 1));
+                    pdf.addPage();
+                    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                    heightLeft -= pageHeight;
+                    page++;
+                }
+
+                // Add title page header
+                pdf.setFontSize(10);
+                pdf.setTextColor(136, 146, 164);
+
+                pdf.save('数学能力分析报告.pdf');
+
+                uploadStatus.textContent = '✅ PDF报告已生成下载';
+                uploadStatus.className = 'upload-status success';
+
+            } catch (err) {
+                console.error('PDF generation error:', err);
+                uploadStatus.textContent = '❌ PDF生成失败，请重试';
+                uploadStatus.className = 'upload-status error';
+            } finally {
+                btnExportPdf.disabled = false;
+                pdfGenerating.classList.remove('visible');
+                setTimeout(() => {
+                    if (uploadStatus.textContent.startsWith('✅ PDF') || uploadStatus.textContent.startsWith('❌ PDF')) {
+                        uploadStatus.textContent = '';
+                        uploadStatus.className = 'upload-status';
+                    }
+                }, 4000);
+            }
+        });
+
+        // ==================== Reset ====================
+        btnReset.addEventListener('click', () => {
+            hideValidation();
+            $$('.input-obtained').forEach(inp => { inp.value = ''; inp.classList.remove('error'); });
+            $$('.input-max').forEach(inp => { inp.value = 100; inp.classList.remove('error'); });
+            globalMaxInput.value = 100;
+            globalMaxInput.classList.remove('error');
+            excelFileInput.value = '';
+            uploadStatus.textContent = '';
+            uploadStatus.className = 'upload-status';
+            btnExportPdf.disabled = false;
+            pdfGenerating.classList.remove('visible');
+            onScoreInput();
+
+            if (radarChart) {
+                radarChart.destroy();
+                radarChart = null;
+            }
+            resultsDashboard.classList.remove('visible');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        // ==================== Init ====================
+        buildInputRows();
+
+        // Allow Enter key on globalMax to trigger apply
+        globalMaxInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') btnApplyMax.click();
+        });
+
+    })();
+    </script>
+</body>
+</html>
